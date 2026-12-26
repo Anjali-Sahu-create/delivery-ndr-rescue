@@ -11,5 +11,7 @@ export function maskPII(text, known = []) {
 }
 
 export function log(event, data = {}) {
-  console.log(maskPII(JSON.stringify({ at: new Date().toISOString().slice(11, 19), event, ...data })));
+  // mask each value, not the whole line, so ordinary log lines stay readable
+  const safe = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, k === 'id' ? v : maskPII(v)]));
+  console.log(JSON.stringify({ at: new Date().toISOString().slice(11, 19), event, ...safe }));
 }

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { startConversation, handleMessage, sendReminder, addEvent } from './agent.js';
@@ -13,12 +14,16 @@ const conversations = new Map();
 const demo = ['CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CUSTOMER_REFUSED'].map((reason_code, i) => demoNdr({ reason_code, awb: `DEMO${i + 1}`, ndr_id: `NDRDEMO${i + 1}` }));
 const fake = createFakeTms(demo);
 const clients = new Map(); // one client (and one rate limiter) per TMS key
+// DEMO shipments always use the in-memory TMS, so the public demo works next to the real one.
+const DEMO_KEY = 'demo';
 const tmsFor = (key) => {
-  if (TMS_MODE === 'fake') return fake;
+  if (TMS_MODE === 'fake' || key === DEMO_KEY) return fake;
+  if (!key) throw new Error('no TMS key: set TMS_API_KEY or send tms_api_key');
   if (!clients.has(key)) clients.set(key, createTms(key));
   return clients.get(key);
 };
 const optedOutPhones = new Set();
+const optKey = (tenant, ndr) => createHash('sha256').update(`${tenant}:${ndr.customer.phone}`).digest('hex');
 const STATE_FILE = process.env.STATE_FILE ?? 'data/state.json'; // holds PII: gitignored
 try {
   const saved = JSON.parse(readFileSync(STATE_FILE, 'utf8'));
@@ -32,7 +37,7 @@ function save() {
 }
 
 function open(ndr, key) {
-  if (!ndr || optedOutPhones.has(ndr.customer.phone)) return null;
+  if (!ndr || optedOutPhones.has(optKey(key, ndr))) return null;
   const existing = [...conversations.values()].find((c) => c.awb === ndr.awb);
   if (existing) return existing;
   const c = startConversation(ndr, key);
@@ -41,11 +46,14 @@ function open(ndr, key) {
   log('conversation_started', { id: c.id });
   return c;
 }
-const start = async (awb, key = TMS_API_KEY) => open(await tmsFor(key).getNdr(awb), key);
+async function start(awb, key = TMS_API_KEY) {
+  if (/^DEMO\d$/.test(awb)) key = DEMO_KEY;
+  return open(await tmsFor(key).getNdr(awb), key);
+}
 
 async function reply(conv, text) {
   const replies = await handleMessage(conv, text, tmsFor(conv.tenant));
-  if (conv.state === 'opted_out') optedOutPhones.add(conv.ndr.customer.phone);
+  if (conv.state === 'opted_out') optedOutPhones.add(optKey(conv.tenant, conv.ndr));
   save();
   return replies;
 }
