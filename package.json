@@ -1,0 +1,11 @@
+{
+  "name": "dellivery-ndr-rescue",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "eval": "node eval/run.js",
+    "test": "node --test"
+  }
+}

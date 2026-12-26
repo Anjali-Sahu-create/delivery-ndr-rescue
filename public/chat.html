@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery chat</title>
+<style>body{font:16px system-ui;max-width:480px;margin:auto;padding:12px;background:#ece5dd}#log{display:flex;flex-direction:column;gap:6px;min-height:60vh}p{margin:0;padding:8px 12px;border-radius:10px;background:#fff;max-width:85%;white-space:pre-wrap}p.customer{align-self:flex-end;background:#d9fdd3}form{display:flex;gap:6px;margin-top:8px}input,select{flex:1;padding:10px;border-radius:8px;border:1px solid #bbb}button{padding:10px 14px}</style>
+<form id="s"><select id="awb"><option>DEMO1</option><option>DEMO2</option><option>DEMO3</option><option>DEMO4</option></select><button>Start</button></form>
+<div id="log"></div><form id="f"><input id="t" placeholder="Type a reply" autocomplete="off"><button>Send</button></form>
+<script>
+let id;
+const api=(u,b)=>fetch(u,b&&{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+async function refresh(){if(!id)return;const d=await api('/api/chat/'+id);log.replaceChildren(...(d.messages||[]).map(m=>Object.assign(document.createElement('p'),{className:m.from,textContent:m.text})))}
+s.onsubmit=async e=>{e.preventDefault();id=(await api('/api/chat',{awb:awb.value})).id;refresh()};
+f.onsubmit=async e=>{e.preventDefault();if(!id||!t.value)return;const text=t.value;t.value='';await api('/api/chat/'+id,{text});refresh()};
+setInterval(refresh,3000);
+</script>

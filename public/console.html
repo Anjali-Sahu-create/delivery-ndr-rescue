@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NDR ops console</title>
+<style>body{font:15px system-ui;margin:auto;max-width:900px;padding:12px}.m{display:flex;gap:8px;flex-wrap:wrap}.m div{border:1px solid #ddd;border-radius:8px;padding:8px 14px}table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left;font-size:13px}tr[data-id]{cursor:pointer}p{margin:4px 0}input{padding:8px}small{color:#666;display:block}</style>
+<h2>NDR ops console</h2><input id="token" type="password" placeholder="Ops token"> <select id="filter"><option value="">All states</option><option>open</option><option>confirming</option><option>done</option><option>rto</option><option>handoff</option><option>closed</option><option>opted_out</option></select>
+<div class="m" id="metrics"></div><table><thead><tr><th>AWB</th><th>Brand</th><th>Reason</th><th>State</th><th>Lang</th></tr></thead><tbody id="rows"></tbody></table>
+<section id="detail" hidden><h3 id="title"></h3><button id="take">Take over</button><div id="msgs"></div><form id="reply"><input id="text" placeholder="Reply as ops"><button>Send</button></form><h4>Timeline</h4><div id="line"></div></section>
+<script>
+let open;
+const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+const api=(u,b)=>fetch(u,{headers:{'x-ops-token':token.value},...(b&&{method:'POST',body:JSON.stringify(b)})}).then(r=>r.ok?r.json():null);
+async function refresh(){const d=await api('/api/ops');if(!d)return;
+metrics.replaceChildren(...Object.entries(d.metrics).map(([k,v])=>el('div',k+': '+(v??'-'))));
+rows.replaceChildren(...d.conversations.filter(c=>!filter.value||c.state===filter.value).map(c=>{const tr=document.createElement('tr');tr.dataset.id=c.id;tr.append(...[c.awb,c.brand,c.reason,c.state,c.lang].map(v=>el('td',v)));tr.onclick=()=>{open=c.id;refresh()};return tr}));
+if(open){const c=await api('/api/ops/'+open);if(!c)return;detail.hidden=false;title.textContent=c.awb+' ('+c.state+')';msgs.replaceChildren(...c.messages.map(m=>el('p',m.from+': '+m.text)));line.replaceChildren(...c.timeline.map(e=>el('small',e.at.slice(11,19)+' '+e.type+' '+e.detail)))}}
+take.onclick=async()=>{await api('/api/ops/'+open+'/takeover',{});refresh()};
+reply.onsubmit=async e=>{e.preventDefault();await api('/api/ops/'+open+'/reply',{text:text.value});text.value='';refresh()};
+setInterval(refresh,3000);filter.onchange=token.onchange=refresh;
+</script>
