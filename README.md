@@ -2,13 +2,17 @@
 
 AI agent that resolves failed COD deliveries over a WhatsApp-style chat (English, Hinglish, Hindi, Tamil).
 
+**Live demo:** https://delivery-ndr-rescue-zwd5.onrender.com (free host: first load can take a minute)
+
+Design details: [ARCHITECTURE.md](ARCHITECTURE.md). Discovery note: [docs/discovery.md](docs/discovery.md).
+
 ## Run
 
     cp .env.example .env        # fill values
     node --env-file=.env src/server.js
     npm test && npm run eval
 
-- `/` customer chat (demo AWBs DEMO1-4 in `TMS_MODE=fake`)
+- `/` customer chat (demo AWBs DEMO1-4 work in any mode)
 - `/console` ops console (`OPS_TOKEN`)
 - `/api/eval/conversations` test hooks (`EVAL_HOOKS=1`)
 
